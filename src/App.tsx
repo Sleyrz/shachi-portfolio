@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import komponenty from './assets/komponenty.webp'
 import fundamenty from './assets/fundamenty.webp'
 import okladka from './assets/okladka-telefony.webp'
@@ -8,20 +8,26 @@ import ekranTrasy from './assets/ekran-trasy.webp'
 import {
   AUTHOR,
   codeSamples,
+  content,
   EMAIL,
   FIGMA_URL,
+  LANGS,
   LINKEDIN_URL,
-  pipeline,
   PROTOTYPE_EMBED_URL,
-  stats,
-  summary,
+  type Lang,
 } from './content'
 
-const screens = [
-  { src: ekranMapa, title: 'Mapa', text: 'Menu mapy, markery miejsc' },
-  { src: ekranTrasy, title: 'Trasy rowerowe', text: 'Drawer, Card, Badge, ulubione' },
-  { src: ekranPlaze, title: 'Plaże', text: 'Rozwijana Card + Button' },
-]
+const screenImages = [ekranMapa, ekranTrasy, ekranPlaze]
+
+const isLang = (value: string | null): value is Lang => LANGS.includes(value as Lang)
+
+function initialLang(): Lang {
+  const fromUrl = new URLSearchParams(window.location.search).get('lang')
+  if (isLang(fromUrl)) return fromUrl
+  const stored = localStorage.getItem('lang')
+  if (isLang(stored)) return stored
+  return navigator.language.toLowerCase().startsWith('pl') ? 'pl' : 'en'
+}
 
 type SectionProps = {
   id: string
@@ -45,48 +51,83 @@ function Section({ id, eyebrow, title, lead, tone = 'white', children }: Section
   )
 }
 
-function Board({ src, alt }: { src: string; alt: string }) {
+function Board({ src, alt, hint }: { src: string; alt: string; hint: string }) {
   return (
     <figure className="board">
       <a href={src} target="_blank" rel="noreferrer">
         <img src={src} alt={alt} width={1360} height={680} loading="lazy" />
       </a>
-      <figcaption>Kliknij planszę, aby ją powiększyć.</figcaption>
+      <figcaption>{hint}</figcaption>
     </figure>
   )
 }
 
 export default function App() {
+  const [lang, setLang] = useState<Lang>(initialLang)
+  const t = content[lang]
+
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description)
+    localStorage.setItem('lang', lang)
+    const url = new URL(window.location.href)
+    url.searchParams.delete('lang')
+    window.history.replaceState(null, '', url)
+  }, [lang, t])
+
   return (
     <>
       <header className="hero">
+        <div className="wrap topbar">
+          <nav className="toplinks" aria-label={t.topLinks.label}>
+            <a href={FIGMA_URL} target="_blank" rel="noreferrer">
+              Figma
+            </a>
+            <a aria-disabled="true" title={t.topLinks.soon}>
+              GitHub Shachi UI
+            </a>
+            <a aria-disabled="true" title={t.topLinks.soon}>
+              {t.topLinks.appRepo}
+            </a>
+          </nav>
+          <div className="lang" role="group" aria-label={t.langSwitch}>
+            {LANGS.map((code) => (
+              <button
+                key={code}
+                type="button"
+                lang={code}
+                aria-pressed={lang === code}
+                onClick={() => setLang(code)}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="wrap hero__grid">
           <div className="hero__text">
-            <p className="eyebrow">Case study | Shachi UI</p>
+            <p className="eyebrow">{t.hero.eyebrow}</p>
             <h1>
-              Od tokenu
+              {t.hero.title[0]}
               <br />
-              do ekranu
+              {t.hero.title[1]}
             </h1>
             <svg className="tide" viewBox="0 0 320 24" aria-hidden="true">
               <path d="M0 8q10-9 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" />
               <path d="M0 17q10-9 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0" />
             </svg>
-            <p className="hero__lead">
-              Design system o nadmorskim charakterze, zastosowany w aplikacji „Nad morze bez
-              auta”.
-            </p>
+            <p className="hero__lead">{t.hero.lead}</p>
             <dl className="meta">
               <div>
-                <dt>Autorka</dt>
+                <dt>{t.hero.author}</dt>
                 <dd>{AUTHOR}</dd>
               </div>
               <div>
-                <dt>Zakres</dt>
-                <dd>UI/UX, design system</dd>
+                <dt>{t.hero.scope}</dt>
+                <dd>{t.hero.scopeValue}</dd>
               </div>
               <div>
-                <dt>Narzędzia</dt>
+                <dt>{t.hero.tools}</dt>
                 <dd>Figma, React, TypeScript</dd>
               </div>
             </dl>
@@ -94,7 +135,7 @@ export default function App() {
           <img
             className="hero__image"
             src={okladka}
-            alt="Dwa ekrany aplikacji: mapa Trójmiasta i lista tras rowerowych"
+            alt={t.hero.imageAlt}
             width={663}
             height={812}
           />
@@ -103,8 +144,8 @@ export default function App() {
 
       <main>
         <ul className="stats">
-          {stats.map((s) => (
-            <li key={s.label}>
+          {t.stats.map((s) => (
+            <li key={s.value}>
               <strong>{s.value}</strong>
               <span>{s.label}</span>
             </li>
@@ -112,7 +153,7 @@ export default function App() {
         </ul>
 
         <div className="wrap summary">
-          {summary.map((item) => (
+          {t.summary.map((item) => (
             <article key={item.title}>
               <h2>{item.title}</h2>
               <p>{item.text}</p>
@@ -122,39 +163,33 @@ export default function App() {
 
         <Section
           id="fundamenty"
-          eyebrow="01 | Fundamenty"
-          title="Jedna decyzja, jeden token"
-          lead="85 zmiennych w nazewnictwie kategoria/grupa/skala: kolor, odstępy, promienie, typografia, breakpointy."
+          eyebrow={t.foundations.eyebrow}
+          title={t.foundations.title}
+          lead={t.foundations.lead}
         >
-          <Board
-            src={fundamenty}
-            alt="Palety sea, eco, neutral i feedback, przykłady kontrastu WCAG, skala odstępów, promienie i typografia"
-          />
+          <Board src={fundamenty} alt={t.foundations.alt} hint={t.boardHint} />
         </Section>
 
         <Section
           id="komponenty"
-          eyebrow="02 | Komponenty"
-          title="Zaprojektowane także na trudne przypadki"
-          lead="50 komponentów i 1055 wariantów: hover, focus, błąd, ostrzeżenie, sukces, tylko do odczytu, disabled."
+          eyebrow={t.components.eyebrow}
+          title={t.components.title}
+          lead={t.components.lead}
         >
-          <Board
-            src={komponenty}
-            alt="Stany pola tekstowego, warianty przycisku, kontrolki wyboru i komunikaty zwrotne"
-          />
+          <Board src={komponenty} alt={t.components.alt} hint={t.boardHint} />
         </Section>
 
         <Section
           id="produkt"
-          eyebrow="03 | W produkcie"
-          title="Nad morze bez auta"
-          lead="Plaże, parki, place zabaw i trasy rowerowe Trójmiasta na jednej mapie."
+          eyebrow={t.product.eyebrow}
+          title={t.product.title}
+          lead={t.product.lead}
           tone="sea"
         >
           <div className="screens">
-            {screens.map((s) => (
-              <figure key={s.title}>
-                <img src={s.src} alt={`Ekran aplikacji: ${s.title}`} width={379} height={691} loading="lazy" />
+            {t.product.screens.map((s, i) => (
+              <figure key={screenImages[i]}>
+                <img src={screenImages[i]} alt={`${t.product.screenAlt}: ${s.title}`} width={379} height={691} loading="lazy" />
                 <figcaption>
                   <strong>{s.title}</strong>
                   <span>{s.text}</span>
@@ -166,7 +201,7 @@ export default function App() {
             <iframe
               className="prototype"
               src={PROTOTYPE_EMBED_URL}
-              title="Klikalny prototyp aplikacji"
+              title={t.product.prototypeTitle}
               allowFullScreen
               loading="lazy"
             />
@@ -175,18 +210,18 @@ export default function App() {
 
         <Section
           id="kod"
-          eyebrow="04 | Design → code"
-          title="Tokeny jako wspólne źródło prawdy"
-          lead="Zaprojektowany pipeline, który przenosi decyzje z Figmy do komponentów w React."
+          eyebrow={t.code.eyebrow}
+          title={t.code.title}
+          lead={t.code.lead}
           tone="dark"
         >
           <ol className="pipeline">
-            {pipeline.map((step) => (
-              <li key={step}>{step}</li>
+            {t.code.pipeline.map((step, i) => (
+              <li key={i}>{step}</li>
             ))}
           </ol>
           <div className="code">
-            {codeSamples.map((sample) => (
+            {codeSamples(t).map((sample) => (
               <figure key={sample.file}>
                 <figcaption>{sample.file}</figcaption>
                 <pre tabIndex={0}>
@@ -201,12 +236,12 @@ export default function App() {
       <footer className="wrap footer">
         <p>
           <strong>{AUTHOR}</strong>
-          <span>UI/UX Design, React, TypeScript</span>
+          <span>{t.footer.role}</span>
         </p>
-        <nav aria-label="Linki">
+        <nav aria-label={t.footer.links}>
           {FIGMA_URL && (
             <a className="button" href={FIGMA_URL} target="_blank" rel="noreferrer">
-              Zobacz plik w Figmie
+              {t.footer.figma}
             </a>
           )}
           {EMAIL && <a href={`mailto:${EMAIL}`}>{EMAIL}</a>}
